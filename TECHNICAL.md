@@ -229,6 +229,7 @@ On every push, GitHub Actions runs three jobs: backend tests, frontend lint and 
 
 - **One Docker image**, built in two stages. Build tools stay in the first, so the final image is smaller. It doesn't run as root.
 - **Settings checked at startup.** A missing setting stops the app with a clear message.
+- **Database connection.** `DB_SSL=true` encrypts it. Without encryption, the app only logs in to a database on the same machine, or on a private network if `DB_PRIVATE_NETWORK=true`.
 - **`/api/health`** checks the database too, so the host knows whether the app can really work.
 - **Clean shutdown.** On `SIGTERM` the app finishes current requests and closes its connections.
 - **Safe database setup.** `db:setup` only creates missing tables. `db:reset`, which deletes data, refuses to run in production.

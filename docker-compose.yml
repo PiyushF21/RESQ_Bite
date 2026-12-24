@@ -27,6 +27,7 @@ services:
       DB_USER: root
       DB_PASSWORD: local-only
       DB_NAME: resq_bite
+      DB_PRIVATE_NETWORK: "true"
       JWT_SECRET: local-only-secret-do-not-use-in-production
       DEMO_MODE: "true"
     command: ["sh", "-c", "node scripts/db.js setup && node scripts/db.js seed && exec node server.js"]

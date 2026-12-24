@@ -4,6 +4,10 @@ A real-time food-rescue marketplace. Restaurants list surplus food, students buy
 
 **Stack:** React, Vite, Tailwind CSS, Node.js, Express, Socket.IO, MySQL 8, Docker, GitHub Actions
 
+| Student: live prices and stock | Restaurant: live orders and pickup codes |
+|---|---|
+| ![Student dashboard with live prices and stock](docs/student.png) | ![Restaurant dashboard with new order notifications](docs/restaurant.png) |
+
 ## How it works
 
 | Role | What they can do |

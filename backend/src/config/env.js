@@ -12,6 +12,7 @@ const schema = z.object({
     DB_PASSWORD: z.string().default(''),
     DB_NAME: z.string().regex(/^\w+$/),
     DB_SSL: flag,
+    DB_PRIVATE_NETWORK: flag,
     JWT_SECRET: z.string().min(production ? 32 : 8),
     DEMO_MODE: flag
 });
