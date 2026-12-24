@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useAuth } from '../../context/AuthContext';
+import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '../../context/ToastContext';
 import { getActiveListings, getStats, claimItem } from '../../services/api';
 import { getLevelTitle, getLevelEmoji, CATEGORIES, SORT_OPTIONS, CURRENCY_SYMBOL } from '../../constants';
@@ -8,7 +7,7 @@ import GoogleMapView from '../map/GoogleMapView';
 import FoodCard from '../listings/FoodCard';
 import EmptyState from '../ui/EmptyState';
 import LoadingSpinner from '../ui/LoadingSpinner';
-import { Package, RefreshCw, Zap, Search, Filter, Flame, Target, Trophy, Map, Info } from 'lucide-react';
+import { Package, RefreshCw, Zap, Search, Filter, Flame, Map, Info } from 'lucide-react';
 
 export default function StudentDashboard() {
   const [listings, setListings] = useState([]);
@@ -18,7 +17,6 @@ export default function StudentDashboard() {
   const [activeTab, setActiveTab] = useState('radar');
   const [showHelper, setShowHelper] = useState(true);
   
-  const { user } = useAuth();
   const { showToast } = useToast();
 
   const fetchData = useCallback(async () => {
@@ -30,7 +28,7 @@ export default function StudentDashboard() {
       ]);
       setListings(listingsData);
       setStats(statsData);
-    } catch (error) {
+    } catch {
       showToast('Failed to load dashboard data', 'error');
     } finally {
       setLoading(false);
@@ -38,6 +36,7 @@ export default function StudentDashboard() {
   }, [searchParams, showToast]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data when the page opens
     fetchData();
   }, [fetchData]);
 
@@ -69,7 +68,7 @@ export default function StudentDashboard() {
               <p className="text-emerald-800/80 text-sm leading-relaxed">
                 Here you can find high-quality surplus food from local restaurants at heavily discounted prices. 
                 The closer the food gets to its pickup deadline, the lower the price drops. Keep an eye on the 
-                <strong> "Live Price"</strong> to score the best deals, and check the <strong>Impact Map</strong> to see your environmental contribution!
+                <strong> "Live Price"</strong> to score the best deals, and open the <strong>Map</strong> to see where each meal is.
               </p>
             </div>
             <button onClick={() => setShowHelper(false)} className="text-emerald-400 hover:text-emerald-600 font-bold text-sm">Dismiss</button>
@@ -136,34 +135,6 @@ export default function StudentDashboard() {
               )}
             </div>
 
-            {/* Daily Mission Card */}
-            <div className="bg-stone-800 rounded-3xl p-6 shadow-sm border border-stone-700 text-stone-50">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <Target className="w-5 h-5 text-emerald-400" />
-                  <span className="font-bold text-xs uppercase tracking-widest text-emerald-400">Daily Mission</span>
-                </div>
-                <span className="bg-stone-700 px-2 py-1 rounded-md text-xs font-bold text-stone-300">#1042</span>
-              </div>
-              <h3 className="font-bold text-lg mb-2">Weekend Savior Challenge</h3>
-              <p className="text-stone-400 text-sm font-medium mb-5 leading-relaxed">Rescue 3 meals from different restaurants before 8:30 PM today.</p>
-              
-              <div className="space-y-2 mb-5">
-                <div className="flex justify-between text-xs font-bold text-stone-400">
-                  <span>Progress (1/3)</span>
-                  <span>33%</span>
-                </div>
-                <div className="w-full h-2 bg-stone-700 rounded-full overflow-hidden">
-                  <div className="h-full bg-emerald-500 rounded-full w-1/3"></div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 text-sm font-bold bg-stone-900/50 p-3 rounded-xl border border-stone-700 text-stone-200">
-                <Trophy className="w-4 h-4 text-emerald-400" />
-                Reward: +150 ResQ XP
-              </div>
-            </div>
-
           </div>
 
           {/* Right Main Content */}
@@ -180,7 +151,7 @@ export default function StudentDashboard() {
                 onClick={() => setActiveTab('map')}
                 className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-colors whitespace-nowrap ${activeTab === 'map' ? 'bg-stone-900 text-white' : 'hover:bg-stone-50 text-stone-600'}`}
               >
-                <Map className="w-4 h-4" /> Impact Map
+                <Map className="w-4 h-4" /> Map
               </button>
             </div>
 
@@ -256,12 +227,11 @@ export default function StudentDashboard() {
                   />
                 ) : (
                   <div className="grid md:grid-cols-2 gap-6">
-                    {listings.map((listing, index) => (
+                    {listings.map((listing) => (
                       <FoodCard 
                         key={listing.id} 
                         listing={listing} 
                         onClaim={handleClaim} 
-                        index={index} 
                       />
                     ))}
                   </div>
@@ -269,7 +239,7 @@ export default function StudentDashboard() {
               </>
             ) : (
               <div className="bg-white rounded-3xl p-4 shadow-sm border border-stone-200 h-[600px]">
-                <GoogleMapView listings={listings} variant="student" label="Live Impact Map" />
+                <GoogleMapView listings={listings} variant="student" label="Food Near You" />
               </div>
             )}
           </div>

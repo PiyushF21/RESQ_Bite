@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Leaf, User, LogOut, Heart, Trophy, History, LayoutDashboard } from 'lucide-react';
+import { Leaf, User, LogOut, Trophy, History, LayoutDashboard } from 'lucide-react';
 
 export default function Navbar({ onAuthClick }) {
   const { user, logout } = useAuth();
@@ -40,7 +40,6 @@ export default function Navbar({ onAuthClick }) {
             <div className="hidden md:flex items-center gap-8 font-bold text-sm">
               <a href="/#how-it-works" className="hover:text-emerald-500 transition-colors">How it Works</a>
               <a href="/#mission" className="hover:text-emerald-500 transition-colors">Our Mission</a>
-              <a href="/#partners" className="hover:text-emerald-500 transition-colors">Partners</a>
             </div>
             <div className="flex items-center gap-4">
               <button 

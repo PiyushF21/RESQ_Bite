@@ -1,16 +1,14 @@
 import { useState, useEffect } from 'react';
 
+const isSupported = 'geolocation' in navigator;
+
 const useGeolocation = () => {
   const [position, setPosition] = useState({ lat: 28.6139, lng: 77.2090 });
-  const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(isSupported ? null : 'Geolocation is not supported by your browser');
+  const [loading, setLoading] = useState(isSupported);
 
   useEffect(() => {
-    if (!navigator.geolocation) {
-      setError('Geolocation is not supported by your browser');
-      setLoading(false);
-      return;
-    }
+    if (!isSupported) return;
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {

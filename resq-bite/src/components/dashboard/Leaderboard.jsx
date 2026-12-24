@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { getLeaderboard } from '../../services/api';
 import Navbar from '../layout/Navbar';
 import LoadingSpinner from '../ui/LoadingSpinner';
 import { Trophy, Flame } from 'lucide-react';
-import { getLevelEmoji, CURRENCY_SYMBOL } from '../../constants';
+import { getLevelEmoji } from '../../constants';
 
 export default function Leaderboard() {
   const [leaders, setLeaders] = useState([]);

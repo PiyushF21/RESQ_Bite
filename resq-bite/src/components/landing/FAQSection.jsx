@@ -1,18 +1,18 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ChevronDown, ChevronUp, HelpCircle } from 'lucide-react';
 
 const faqs = [
   {
     q: 'What is ResQ-Bite?',
-    a: 'ResQ-Bite is India\'s first food rescue marketplace that connects restaurants with surplus food to students looking for affordable meals and NGOs that can distribute bulk donations. We help reduce food waste while making quality food accessible.'
+    a: 'ResQ-Bite is a food rescue marketplace that connects restaurants with surplus food to students looking for affordable meals and NGOs that can distribute bulk donations. We help reduce food waste while making quality food accessible.'
   },
   {
     q: 'How much can I save on meals?',
-    a: 'Students typically save 50-70% on restaurant meals. For example, a ₹300 biryani might be available for ₹120, or a ₹250 thali for just ₹80. The savings add up quickly — most active users save ₹2000+ per month!'
+    a: 'Each restaurant sets a discounted price and a minimum price. The live price falls between the two as the pickup deadline gets closer, so waiting saves more, but someone else may claim it first.'
   },
   {
     q: 'Is the food safe to eat?',
-    a: 'Absolutely! All food on ResQ-Bite is freshly prepared surplus food that hasn\'t been served yet. It\'s the same quality food the restaurant serves regularly — there\'s just extra that would otherwise go to waste. All our partner restaurants follow FSSAI guidelines.'
+    a: 'Restaurants should only list freshly prepared food that hasn\'t been served, and they are responsible for its safety. Always collect it before the deadline and check it before eating.'
   },
   {
     q: 'How does the NGO donation system work?',
@@ -21,10 +21,6 @@ const faqs = [
   {
     q: 'How can my restaurant join ResQ-Bite?',
     a: 'Simply sign up as a "Restaurant Partner" and start listing your surplus food items. You set the discounted price, quantity, and pickup deadline. It\'s free to join and you recover revenue from food that would have been wasted.'
-  },
-  {
-    q: 'Is ResQ-Bite available in my city?',
-    a: 'We\'re currently active across Delhi NCR, Mumbai, Bangalore, Hyderabad, and Pune with rapid expansion plans. Sign up to get notified when we launch in your city!'
   }
 ];
 

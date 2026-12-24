@@ -1,4 +1,3 @@
-import React from 'react';
 import { Shield, Heart, Zap, Leaf } from 'lucide-react';
 
 export default function Footer() {

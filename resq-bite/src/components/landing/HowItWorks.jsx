@@ -1,4 +1,3 @@
-import React from 'react';
 import { Search, Smartphone, MapPin, Clock, Truck, Heart } from 'lucide-react';
 
 export default function HowItWorks() {

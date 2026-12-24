@@ -1,14 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import Navbar from '../layout/Navbar';
 import HeroSection from './HeroSection';
 import LiveImpactCounter from './LiveImpactCounter';
 import HowItWorks from './HowItWorks';
-import TestimonialsSection from './TestimonialsSection';
 import MissionSection from './MissionSection';
 import FAQSection from './FAQSection';
-import PartnersMarquee from './PartnersMarquee';
 import Footer from '../layout/Footer';
 import AuthModal from '../auth/AuthModal';
 
@@ -40,10 +38,8 @@ export default function LandingPage() {
         />
         <LiveImpactCounter />
         <HowItWorks />
-        <TestimonialsSection />
         <MissionSection />
         <FAQSection />
-        <PartnersMarquee />
       </main>
 
       <Footer />

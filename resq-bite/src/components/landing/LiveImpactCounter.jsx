@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Leaf, Users, CloudOff, Store } from 'lucide-react';
 import { getGlobalStats } from '../../services/api';
 
@@ -46,30 +46,30 @@ function AnimatedCounter({ target, duration = 2000, prefix = '', suffix = '' }) 
 
 export default function LiveImpactCounter() {
   const [stats, setStats] = useState({
-    meals_rescued: 50000,
-    co2_saved_kg: 120000,
-    partners: 500,
-    users: 25000
+    meals_rescued: 0,
+    co2_saved_kg: 0,
+    partners: 0,
+    users: 0
   });
 
   useEffect(() => {
     getGlobalStats()
       .then(data => {
         setStats({
-          meals_rescued: data.meals_rescued || 50000,
-          co2_saved_kg: data.co2_saved_kg || 120000,
-          partners: data.partners || 500,
-          users: data.users || 25000
+          meals_rescued: data.meals_rescued || 0,
+          co2_saved_kg: data.co2_saved_kg || 0,
+          partners: data.partners || 0,
+          users: data.users || 0
         });
       })
       .catch(() => {});
   }, []);
 
   const counters = [
-    { icon: Leaf, value: stats.meals_rescued, label: 'Meals Rescued', suffix: '+', color: 'text-emerald-500', bg: 'bg-emerald-50' },
+    { icon: Leaf, value: stats.meals_rescued, label: 'Meals Rescued', suffix: '', color: 'text-emerald-500', bg: 'bg-emerald-50' },
     { icon: CloudOff, value: Math.round(stats.co2_saved_kg), label: 'Kg CO₂ Prevented', suffix: '', color: 'text-teal-500', bg: 'bg-teal-50' },
-    { icon: Store, value: stats.partners, label: 'Restaurant Partners', suffix: '+', color: 'text-orange-500', bg: 'bg-orange-50' },
-    { icon: Users, value: stats.users, label: 'Active Rescuers', suffix: '+', color: 'text-indigo-500', bg: 'bg-indigo-50' }
+    { icon: Store, value: stats.partners, label: 'Restaurant Partners', suffix: '', color: 'text-orange-500', bg: 'bg-orange-50' },
+    { icon: Users, value: stats.users, label: 'Registered Users', suffix: '', color: 'text-indigo-500', bg: 'bg-indigo-50' }
   ];
 
   return (
@@ -79,7 +79,7 @@ export default function LiveImpactCounter() {
           Our Impact So Far
         </h2>
         <p className="text-center text-stone-500 font-medium mb-14 max-w-xl mx-auto">
-          Every meal rescued is a step towards zero food waste. Here's how the ResQ-Bite community is making a difference across India.
+          Live totals from the ResQ-Bite database. CO₂ is an estimate of 2.5 kg per meal.
         </p>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">

@@ -1,4 +1,3 @@
-import React from 'react';
 
 export default function LoadingSpinner({ size = 'md', message = 'Loading...' }) {
   const sizeClasses = {

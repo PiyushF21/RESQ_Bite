@@ -5,10 +5,6 @@ const createReview = async (req, res) => {
     try {
         const { order_id, rating, comment } = req.body;
 
-        if (!order_id || !rating || rating < 1 || rating > 5) {
-            return res.status(400).json({ error: 'Valid order_id and rating (1-5) required' });
-        }
-
         // Verify the order belongs to this user
         const [orders] = await db.query(
             `SELECT o.*, sl.restaurant_id FROM orders o 

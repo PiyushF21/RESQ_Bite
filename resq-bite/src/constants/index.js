@@ -44,35 +44,3 @@ export const getLevelEmoji = (itemsRescued) => {
   if (itemsRescued < 50) return '🌍';
   return '👑';
 };
-
-export const INDIAN_PARTNERS = [
-  'Zomato', 'Swiggy', 'IRCTC', 'Akshaya Patra', 'Robin Hood Army',
-  'Feeding India', 'No Food Waste', 'Goonj', 'Smile Foundation', 'CRY India'
-];
-
-export const TESTIMONIALS = [
-  {
-    name: 'Arjun Mehta',
-    role: 'Student, IIT Delhi',
-    text: 'ResQ-Bite has been a game changer for me. I save ₹2000+ every month on meals while helping reduce food waste. The paneer butter masala from Sharma Ji was amazing at half price!',
-    rating: 5
-  },
-  {
-    name: 'Sunita Krishnan',
-    role: 'Director, Annapurna NGO',
-    text: 'We\'ve distributed over 5000 meals through ResQ-Bite\'s donation system. The platform makes it incredibly easy to collect surplus food from restaurants across Delhi.',
-    rating: 5
-  },
-  {
-    name: 'Vikram Singh',
-    role: 'Owner, Mumbai Tiffins',
-    text: 'Instead of throwing away perfectly good vada pav and pav bhaji at the end of the day, we now sell them at a discount. We\'ve recovered ₹50,000+ in revenue that would have been waste.',
-    rating: 5
-  },
-  {
-    name: 'Neha Gupta',
-    role: 'Student, JNU',
-    text: 'As a student on a tight budget, ResQ-Bite is a lifesaver. I get restaurant-quality food at canteen prices. The golgappe from Chai & Chaat Corner are my favorite!',
-    rating: 5
-  }
-];

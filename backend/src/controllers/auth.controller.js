@@ -26,8 +26,8 @@ const register = async (req, res) => {
                 await connection.query('INSERT INTO user_stats (user_id) VALUES (?)', [id]);
             } else if (role === 'merchant') {
                 const rest_id = randomUUID();
-                const lat = latitude || 0;
-                const lng = longitude || 0;
+                const lat = latitude ?? null;
+                const lng = longitude ?? null;
                 await connection.query(
                     'INSERT INTO restaurants (id, owner_id, business_name, latitude, longitude) VALUES (?, ?, ?, ?, ?)',
                     [rest_id, id, full_name + " Restaurant", lat, lng]

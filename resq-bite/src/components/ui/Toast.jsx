@@ -1,4 +1,3 @@
-import React from 'react';
 import { useToast } from '../../context/ToastContext';
 import { CheckCircle2, AlertCircle, Info } from 'lucide-react';
 

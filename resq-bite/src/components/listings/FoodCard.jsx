@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { MapPin, Clock, ArrowRight, TrendingDown } from 'lucide-react';
 import { CURRENCY_SYMBOL } from '../../constants';
 
@@ -11,19 +11,9 @@ const categoryConfig = {
   'snack': { emoji: '🥟', label: 'Snack', color: 'bg-orange-100 text-orange-700' }
 };
 
-export default function FoodCard({ listing, onClaim, index = 0 }) {
-  const [currentPrice, setCurrentPrice] = useState(parseFloat(listing.base_price));
+export default function FoodCard({ listing, onClaim }) {
+  const [currentPrice, setCurrentPrice] = useState(parseFloat(listing.current_price ?? listing.base_price));
   const [timeLeftStr, setTimeLeftStr] = useState('');
-  
-  const gradients = [
-    'from-orange-400 to-rose-400',
-    'from-amber-400 to-orange-500',
-    'from-emerald-400 to-teal-500',
-    'from-blue-400 to-indigo-500',
-    'from-purple-400 to-pink-500',
-    'from-cyan-400 to-blue-500'
-  ];
-  const bgGradient = gradients[index % gradients.length];
   
   const originalPrice = listing.original_price || (parseFloat(listing.base_price) * 2.5);
   const minPrice = parseFloat(listing.min_price || listing.base_price);
@@ -64,7 +54,7 @@ export default function FoodCard({ listing, onClaim, index = 0 }) {
     calculateDynamicState();
     const interval = setInterval(calculateDynamicState, 1000);
     return () => clearInterval(interval);
-  }, [listing]);
+  }, [listing, minPrice]);
 
   const discount = Math.round(((originalPrice - currentPrice) / originalPrice) * 100);
 

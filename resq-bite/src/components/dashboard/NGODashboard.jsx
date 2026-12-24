@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useAuth } from '../../context/AuthContext';
+import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '../../context/ToastContext';
 import { getDonations, getStats, claimDonation, fastForward } from '../../services/api';
 import Navbar from '../layout/Navbar';
@@ -7,14 +6,13 @@ import GoogleMapView from '../map/GoogleMapView';
 import DonationCard from '../listings/DonationCard';
 import EmptyState from '../ui/EmptyState';
 import LoadingSpinner from '../ui/LoadingSpinner';
-import { Heart, RefreshCw, Users, Truck, Clock, Info } from 'lucide-react';
+import { Heart, RefreshCw, Truck, Clock, Info } from 'lucide-react';
 
 export default function NGODashboard() {
   const [listings, setListings] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   
-  const { user } = useAuth();
   const { showToast } = useToast();
 
   const fetchData = useCallback(async () => {
@@ -26,7 +24,7 @@ export default function NGODashboard() {
       ]);
       setListings(listingsData);
       setStats(statsData);
-    } catch (error) {
+    } catch {
       showToast('Failed to load NGO dashboard data', 'error');
     } finally {
       setLoading(false);
@@ -34,6 +32,7 @@ export default function NGODashboard() {
   }, [showToast]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data when the page opens
     fetchData();
   }, [fetchData]);
 
@@ -52,7 +51,7 @@ export default function NGODashboard() {
       await fastForward();
       showToast('Time fast-forwarded: Expired items converted to donations', 'info');
       fetchData();
-    } catch (error) {
+    } catch {
       showToast('Fast forward failed', 'error');
     }
   };
@@ -69,7 +68,7 @@ export default function NGODashboard() {
               <h4 className="font-bold text-emerald-900 mb-1">Welcome to the NGO Dispatch Center! 🚛</h4>
               <p className="text-emerald-800/80 text-sm leading-relaxed">
                 As an NGO partner, you have exclusive access to <strong>Bulk Surplus Drops</strong> (10+ items) and fully expired restaurant food. 
-                Everything here is routed automatically to you at <strong>zero cost</strong>. Use the Impact Map to find bulk drops near your distribution centers and dispatch a truck to claim them.
+                Everything here is routed automatically to you at <strong>zero cost</strong>. Use the map to find bulk drops near your distribution centers and dispatch a truck to claim them.
               </p>
             </div>
         </div>
@@ -88,9 +87,9 @@ export default function NGODashboard() {
                 <div className="space-y-6">
                   <div>
                     <div className="flex justify-between text-sm mb-2">
-                      <span className="font-bold text-stone-300">Meals Distributed</span>
+                      <span className="font-bold text-stone-300">Meals Rescued</span>
                     </div>
-                    <div className="text-3xl font-black text-white">{stats.items_rescued * 2}</div>
+                    <div className="text-3xl font-black text-white">{stats.items_rescued}</div>
                   </div>
                   
                   <div>
@@ -103,12 +102,6 @@ export default function NGODashboard() {
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t border-stone-800 flex items-center justify-between">
-                    <span className="text-sm font-bold text-stone-300 flex items-center gap-2">
-                      <Users className="w-4 h-4" /> People Fed
-                    </span>
-                    <span className="text-xl font-black text-stone-100">{(stats.items_rescued * 1.5).toFixed(0)}</span>
-                  </div>
                 </div>
               ) : (
                 <div className="animate-pulse space-y-4">
@@ -130,13 +123,13 @@ export default function NGODashboard() {
                 <Truck className="w-6 h-6 text-emerald-600" />
               </h1>
               <div className="flex items-center gap-3">
-                <button 
+                {import.meta.env.DEV && <button 
                   onClick={handleTimeTravel}
                   className="px-4 py-2.5 bg-emerald-50 text-emerald-700 rounded-xl font-bold text-sm hover:bg-emerald-100 transition-colors flex items-center gap-2"
                 >
                   <Clock className="w-4 h-4" />
                   [Demo] Fast-Forward Time
-                </button>
+                </button>}
                 <button 
                   onClick={fetchData} 
                   disabled={loading}
@@ -154,18 +147,17 @@ export default function NGODashboard() {
               <EmptyState 
                 icon={Heart}
                 title="No Donations Available"
-                description="Use the Fast-Forward Demo button above to simulate items expiring and converting into free bulk donations."
-                action={handleTimeTravel}
-                actionLabel="[Demo] Fast-Forward Time"
+                description="Bulk drops and unclaimed food will appear here as restaurants list them."
+                action={fetchData}
+                actionLabel="Refresh"
               />
             ) : (
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {listings.map((listing, index) => (
+                {listings.map((listing) => (
                   <DonationCard 
                     key={listing.id} 
                     listing={listing} 
                     onClaim={handleClaim} 
-                    index={index} 
                   />
                 ))}
               </div>

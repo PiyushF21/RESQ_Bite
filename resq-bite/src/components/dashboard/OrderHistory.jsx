@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from 'react';
-import { useAuth } from '../../context/AuthContext';
+import { useState, useEffect } from 'react';
 import { getOrderHistory } from '../../services/api';
 import Navbar from '../layout/Navbar';
 import LoadingSpinner from '../ui/LoadingSpinner';
@@ -9,7 +8,6 @@ import { CURRENCY_SYMBOL } from '../../constants';
 export default function OrderHistory() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const { user } = useAuth();
 
   useEffect(() => {
     getOrderHistory()
@@ -54,7 +52,7 @@ export default function OrderHistory() {
                             <Clock className="w-3.5 h-3.5" />
                             {new Date(order.created_at).toLocaleDateString()}
                         </span>
-                        {order.pickup_code && (
+                        {order.pickup_code && order.status !== 'collected' && (
                             <span className="bg-stone-100 px-2 py-1 rounded-md text-stone-600 font-bold tracking-widest">
                                 CODE: {order.pickup_code}
                             </span>
@@ -63,7 +61,7 @@ export default function OrderHistory() {
                 </div>
                 <div className="text-left md:text-right border-t md:border-t-0 md:border-l border-stone-100 pt-4 md:pt-0 md:pl-5">
                     <div className="text-sm font-bold text-stone-400 mb-1">Total Paid</div>
-                    <div className="text-2xl font-black text-stone-900">{CURRENCY_SYMBOL}{parseFloat(order.total_price).toFixed(0)}</div>
+                    <div className="text-2xl font-black text-stone-900">{CURRENCY_SYMBOL}{parseFloat(order.total_price).toFixed(2)}</div>
                 </div>
               </div>
             ))}

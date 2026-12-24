@@ -3,7 +3,7 @@ const db = require('../config/db');
 const getUserStats = async (req, res) => {
     try {
         const [stats] = await db.query('SELECT * FROM user_stats WHERE user_id = ?', [req.user.id]);
-        if (stats.length === 0) return res.json({ items_rescued: 0, total_money_saved: 0, total_co2_saved_kg: 0, streak_days: 0, level: 1 });
+        if (stats.length === 0) return res.json({ items_rescued: 0, money_saved: 0, co2_saved_kg: 0, streak_days: 0, level: 1 });
         
         const userStat = stats[0];
         const level = Math.floor(userStat.items_rescued / 5) + 1;
@@ -59,7 +59,7 @@ const getGlobalStats = async (req, res) => {
         const [totalMoney] = await db.query('SELECT COALESCE(SUM(total_money_saved), 0) as total FROM user_stats');
 
         res.json({
-            meals_rescued: totalMeals[0].total,
+            meals_rescued: Number(totalMeals[0].total),
             co2_saved_kg: parseFloat(totalCO2[0].total),
             partners: totalPartners[0].total,
             users: totalUsers[0].total,

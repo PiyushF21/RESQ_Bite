@@ -10,11 +10,7 @@ import Leaderboard from './components/dashboard/Leaderboard';
 import ToastNotification from './components/ui/Toast';
 
 const ProtectedRoute = ({ role, children, allowAnyUser = false }) => {
-  const { user, isAuthenticated, loading } = useAuth();
-
-  if (loading) {
-    return <div className="flex h-screen items-center justify-center">Loading...</div>;
-  }
+  const { user, isAuthenticated } = useAuth();
 
   if (!isAuthenticated) {
     return <Navigate to="/" replace />;
@@ -28,11 +24,7 @@ const ProtectedRoute = ({ role, children, allowAnyUser = false }) => {
 };
 
 const DashboardRedirect = () => {
-  const { user, isAuthenticated, loading } = useAuth();
-
-  if (loading) {
-    return <div className="flex h-screen items-center justify-center">Loading...</div>;
-  }
+  const { user, isAuthenticated } = useAuth();
 
   if (!isAuthenticated || !user) {
     return <Navigate to="/" replace />;

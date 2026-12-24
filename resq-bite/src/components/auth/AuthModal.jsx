@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -7,16 +7,13 @@ import { Leaf, X } from 'lucide-react';
 export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
   const [mode, setMode] = useState(initialMode);
   const [formData, setFormData] = useState({ full_name: '', email: '', password: '', role: 'student' });
+  const [location, setLocation] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
   const { login, register } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
-
-  useEffect(() => {
-    setMode(initialMode);
-  }, [initialMode]);
 
   if (!isOpen) return null;
 
@@ -31,7 +28,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
         showToast('Logged in successfully', 'success');
         navigate(`/dashboard/${user.role}`);
       } else {
-        const user = await register(formData);
+        const user = await register({ ...formData, ...(formData.role === 'merchant' && location) });
         showToast('Account created successfully', 'success');
         navigate(`/dashboard/${user.role}`);
       }
@@ -41,6 +38,15 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleLocate = () => {
+    setError(null);
+    if (!navigator.geolocation) return setError('Your browser does not support location');
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => setLocation({ latitude: coords.latitude, longitude: coords.longitude }),
+      () => setError('Could not read your location. You can still sign up without it.')
+    );
   };
 
   const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -81,6 +87,11 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
                     <option value="ngo">Charity & NGO</option>
                   </select>
                 </div>
+                {formData.role === 'merchant' && (
+                  <button type="button" onClick={handleLocate} className="w-full py-3 rounded-xl border border-stone-200 font-bold text-stone-700 hover:bg-stone-50 transition-colors">
+                    {location ? 'Location added ✓' : 'Use my current location for the map'}
+                  </button>
+                )}
               </>
             )}
             

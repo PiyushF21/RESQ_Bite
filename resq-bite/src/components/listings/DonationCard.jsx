@@ -1,16 +1,7 @@
-import React from 'react';
-import { Truck, MapPin, ArrowRight } from 'lucide-react';
+import { Truck, MapPin } from 'lucide-react';
 import { CURRENCY_SYMBOL } from '../../constants';
 
-export default function DonationCard({ listing, onClaim, index = 0 }) {
-  const gradients = [
-    'from-indigo-400 to-purple-500',
-    'from-blue-400 to-cyan-500',
-    'from-violet-400 to-fuchsia-500',
-    'from-slate-400 to-indigo-500'
-  ];
-  
-  const bgGradient = gradients[index % gradients.length];
+export default function DonationCard({ listing, onClaim }) {
   const originalPrice = listing.original_price || (parseFloat(listing.base_price || 0) * 2.5);
   const originalValue = (parseFloat(originalPrice) * parseInt(listing.quantity_available || 1)).toFixed(0);
 
@@ -25,7 +16,7 @@ export default function DonationCard({ listing, onClaim, index = 0 }) {
         
         <div className="absolute top-4 right-4 bg-stone-900/80 backdrop-blur px-3 py-1.5 rounded-full shadow-sm flex items-center gap-2 font-bold text-sm text-white">
           <Truck className="w-4 h-4 text-emerald-400" />
-          Bulk: {listing.quantity_available} Units
+          {listing.quantity_available} Units
         </div>
 
         <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-stone-900/90 via-stone-900/40 to-transparent text-white">

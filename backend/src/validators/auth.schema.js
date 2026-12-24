@@ -5,7 +5,9 @@ const registerSchema = z.object({
     email: z.string().email(),
     password: z.string().min(6),
     role: z.enum(['student', 'merchant', 'ngo']),
-    phone: z.string().optional()
+    phone: z.string().optional(),
+    latitude: z.number().min(-90).max(90).optional(),
+    longitude: z.number().min(-180).max(180).optional()
 });
 
 const loginSchema = z.object({

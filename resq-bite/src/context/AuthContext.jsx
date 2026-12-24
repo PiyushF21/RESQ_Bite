@@ -1,34 +1,26 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState } from 'react';
 import * as api from '../services/api';
 
 const AuthContext = createContext();
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [token, setToken] = useState(null);
-  const [loading, setLoading] = useState(true);
+const readSession = () => {
+  try {
+    const user = JSON.parse(localStorage.getItem('resq_user'));
+    const token = localStorage.getItem('resq_token');
+    return user && token ? { user, token } : { user: null, token: null };
+  } catch {
+    return { user: null, token: null };
+  }
+};
 
-  useEffect(() => {
-    const storedUser = localStorage.getItem('resq_user');
-    const storedToken = localStorage.getItem('resq_token');
-    
-    if (storedUser && storedToken) {
-      try {
-        setUser(JSON.parse(storedUser));
-        setToken(storedToken);
-      } catch (error) {
-        console.error('Failed to parse stored user data', error);
-      }
-    }
-    setLoading(false);
-  }, []);
+export const AuthProvider = ({ children }) => {
+  const [{ user, token }, setSession] = useState(readSession);
 
   const login = async (email, password) => {
     const data = await api.login(email, password);
     localStorage.setItem('resq_token', data.token);
     localStorage.setItem('resq_user', JSON.stringify(data.user));
-    setToken(data.token);
-    setUser(data.user);
+    setSession({ user: data.user, token: data.token });
     return data.user;
   };
 
@@ -36,25 +28,24 @@ export const AuthProvider = ({ children }) => {
     const data = await api.register(userData);
     localStorage.setItem('resq_token', data.token);
     localStorage.setItem('resq_user', JSON.stringify(data.user));
-    setToken(data.token);
-    setUser(data.user);
+    setSession({ user: data.user, token: data.token });
     return data.user;
   };
 
   const logout = () => {
     localStorage.removeItem('resq_token');
     localStorage.removeItem('resq_user');
-    setToken(null);
-    setUser(null);
+    setSession({ user: null, token: null });
   };
 
   const isAuthenticated = !!token && !!user;
 
   return (
-    <AuthContext.Provider value={{ user, token, login, register, logout, isAuthenticated, loading }}>
+    <AuthContext.Provider value={{ user, token, login, register, logout, isAuthenticated }}>
       {children}
     </AuthContext.Provider>
   );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(AuthContext);

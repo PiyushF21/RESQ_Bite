@@ -13,7 +13,7 @@ const handleResponse = async (res) => {
     try {
       const errorData = await res.json();
       errorMsg = errorData.error || errorData.message || errorMsg;
-    } catch (e) {
+    } catch {
       errorMsg = res.statusText || errorMsg;
     }
     throw new Error(errorMsg);
@@ -106,6 +106,22 @@ export const claimDonation = async (listingId) => {
     method: 'POST',
     headers: authHeaders(),
     body: JSON.stringify({ listing_id: listingId })
+  });
+  return handleResponse(res);
+};
+
+export const getMerchantOrders = async () => {
+  const res = await fetch(`${API_URL}/api/orders/merchant`, {
+    headers: authHeaders()
+  });
+  return handleResponse(res);
+};
+
+export const verifyPickup = async (pickupCode) => {
+  const res = await fetch(`${API_URL}/api/orders/verify-pickup`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ pickup_code: pickupCode })
   });
   return handleResponse(res);
 };

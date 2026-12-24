@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useToast } from '../../context/ToastContext';
 import { createListing } from '../../services/api';
-import { Package, Plus, MapPin, Tag } from 'lucide-react';
+import { Package, Plus, Tag } from 'lucide-react';
 import { CATEGORIES } from '../../constants';
 
 export default function CreateListingForm({ onSuccess }) {
@@ -22,7 +22,8 @@ export default function CreateListingForm({ onSuccess }) {
     e.preventDefault();
     setLoading(true);
     try {
-      await createListing(formData);
+      // The input has no timezone, so send an exact moment in time
+      await createListing({ ...formData, pickup_end_time: new Date(formData.pickup_end_time).toISOString() });
       showToast('Surplus drop published successfully', 'success');
       setFormData({
         item_name: '',
@@ -88,15 +89,15 @@ export default function CreateListingForm({ onSuccess }) {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <div>
             <label className="block text-sm font-bold text-stone-700 mb-1">Original Price (₹)</label>
-            <input required type="number" step="1" min="0" name="original_price" value={formData.original_price} onChange={handleChange} className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 focus:outline-none focus:border-emerald-500 font-medium" placeholder="0" />
+            <input required type="number" step="1" min="1" name="original_price" value={formData.original_price} onChange={handleChange} className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 focus:outline-none focus:border-emerald-500 font-medium" placeholder="0" />
           </div>
           <div>
             <label className="block text-sm font-bold text-stone-700 mb-1">Discounted (₹)</label>
-            <input required type="number" step="1" min="0" name="base_price" value={formData.base_price} onChange={handleChange} className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 focus:outline-none focus:border-emerald-500 font-medium" placeholder="0" />
+            <input required type="number" step="1" min="1" name="base_price" value={formData.base_price} onChange={handleChange} className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 focus:outline-none focus:border-emerald-500 font-medium" placeholder="0" />
           </div>
           <div>
             <label className="block text-sm font-bold text-stone-700 mb-1">Minimum Price (₹)</label>
-            <input required type="number" step="1" min="0" name="min_price" value={formData.min_price} onChange={handleChange} className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 focus:outline-none focus:border-emerald-500 font-medium" placeholder="0" />
+            <input required type="number" step="1" min="1" name="min_price" value={formData.min_price} onChange={handleChange} className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 focus:outline-none focus:border-emerald-500 font-medium" placeholder="0" />
           </div>
         </div>
 
