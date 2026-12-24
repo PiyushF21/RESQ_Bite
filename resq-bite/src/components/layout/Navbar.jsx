@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Leaf, User, LogOut, Trophy, History, LayoutDashboard } from 'lucide-react';
+import { useLiveStatus } from '../../context/LiveContext';
+import NotificationBell from './NotificationBell';
+import { Store, Leaf, User, LogOut, Trophy, History, LayoutDashboard } from 'lucide-react';
 
 export default function Navbar({ onAuthClick }) {
   const { user, logout } = useAuth();
@@ -9,11 +11,13 @@ export default function Navbar({ onAuthClick }) {
   const location = useLocation();
   const [showDropdown, setShowDropdown] = useState(false);
 
+  const connected = useLiveStatus();
+
   const isNGO = user?.role === 'ngo';
   const navBg = isNGO ? 'bg-indigo-900 border-indigo-800 text-white' : 'bg-white/80 border-stone-200 text-stone-900';
   
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout().catch(() => {});
     navigate('/');
   };
 
@@ -57,8 +61,12 @@ export default function Navbar({ onAuthClick }) {
             </div>
           </>
         ) : (
-          <div className="flex items-center gap-4">
-            
+          <div className="flex items-center gap-2 sm:gap-4">
+            <span role="status" className={`hidden sm:flex items-center gap-2 text-xs font-bold ${isNGO ? 'text-indigo-100' : 'text-stone-500'}`}>
+              <span className={`w-2 h-2 rounded-full ${connected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+              {connected ? 'Live' : 'Reconnecting'}
+            </span>
+
             <button 
               onClick={() => navigate('/leaderboard')}
               className={`hidden sm:flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm transition-colors ${location.pathname === '/leaderboard' ? 'bg-amber-100 text-amber-700' : isNGO ? 'hover:bg-indigo-800 text-indigo-100' : 'hover:bg-stone-100 text-stone-600'}`}
@@ -67,8 +75,11 @@ export default function Navbar({ onAuthClick }) {
               Leaderboard
             </button>
 
+            <NotificationBell dark={isNGO} />
+
             <div className="relative">
               <button 
+                aria-label="Account menu"
                 onClick={() => setShowDropdown(!showDropdown)}
                 className={`flex items-center gap-2 font-medium p-2 rounded-xl transition-colors ${isNGO ? 'hover:bg-indigo-800' : 'hover:bg-stone-100'}`}
               >
@@ -91,6 +102,12 @@ export default function Navbar({ onAuthClick }) {
                         <LayoutDashboard className="w-4 h-4" /> Dashboard
                       </button>
                       
+                      {user.role === 'merchant' && (
+                        <button onClick={() => { navigate('/restaurant'); setShowDropdown(false); }} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold transition-colors hover:bg-stone-100">
+                          <Store className="w-4 h-4" /> Restaurant Profile
+                        </button>
+                      )}
+
                       {(user.role === 'student' || user.role === 'ngo') && (
                         <button onClick={() => { navigate('/history'); setShowDropdown(false); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold transition-colors ${isNGO ? 'hover:bg-indigo-800' : 'hover:bg-stone-100'}`}>
                           <History className="w-4 h-4" /> Activity History

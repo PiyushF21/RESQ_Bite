@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '../../context/ToastContext';
+import { useLiveEvent, useLiveReconnect } from '../../context/LiveContext';
 import { getDonations, getStats, claimDonation, fastForward } from '../../services/api';
 import Navbar from '../layout/Navbar';
 import GoogleMapView from '../map/GoogleMapView';
@@ -15,8 +16,8 @@ export default function NGODashboard() {
   
   const { showToast } = useToast();
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
+  const fetchData = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const [listingsData, statsData] = await Promise.all([
         getDonations(),
@@ -36,11 +37,21 @@ export default function NGODashboard() {
     fetchData();
   }, [fetchData]);
 
+  // Updates the page without the loading spinner
+  const refresh = () => fetchData({ silent: true });
+  useLiveEvent('listing:updated', ({ id, quantity_available, status }) => {
+    setListings(prev => status === 'active'
+      ? prev.map(listing => listing.id === id ? { ...listing, quantity_available } : listing)
+      : prev.filter(listing => listing.id !== id));
+  });
+  useLiveEvent('listings:refresh', refresh);
+  useLiveReconnect(refresh);
+
   const handleClaim = async (id) => {
     try {
       const res = await claimDonation(id);
       showToast(`Bulk donation claimed! Pickup code: ${res.pickupCode}`, 'ngo');
-      fetchData();
+      refresh();
     } catch (error) {
       showToast(error.message || 'Failed to claim donation', 'error');
     }

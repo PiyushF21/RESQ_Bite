@@ -2,16 +2,17 @@
 process.env.DB_NAME = 'resq_bite_test';
 process.env.JWT_SECRET = 'test-only-secret';
 process.env.NODE_ENV = 'test';
-require('dotenv').config();
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const http = require('node:http');
 const jwt = require('jsonwebtoken');
-const mysql = require('mysql2/promise');
+const { io: connectSocket } = require('socket.io-client');
 const app = require('../src/app');
 const db = require('../src/config/db');
+const realtime = require('../src/services/realtime');
+const { refreshDemoListings } = require('../src/services/demo');
+const database = require('../scripts/db');
 
 const student = { id: 'u2', role: 'student' };
 const ngo = { id: 'u3', role: 'ngo' };
@@ -19,11 +20,14 @@ const merchant = { id: 'u1', role: 'merchant' }; // owns restaurant r1
 const otherMerchant = { id: 'u4', role: 'merchant' };
 
 let server;
+let io;
+const origin = () => `http://127.0.0.1:${server.address().port}`;
+const cookieFor = (user) => `resq_session=${jwt.sign(user, process.env.JWT_SECRET)}`;
 const api = async (method, url, user, body) => {
     const headers = { 'Content-Type': 'application/json' };
-    if (user) headers.Authorization = `Bearer ${jwt.sign(user, process.env.JWT_SECRET)}`;
-    const res = await fetch(`http://127.0.0.1:${server.address().port}/api${url}`, { method, headers, body: body && JSON.stringify(body) });
-    return { status: res.status, body: await res.json() };
+    if (user) headers.Cookie = cookieFor(user);
+    const res = await fetch(`${origin()}/api${url}`, { method, headers, body: body && JSON.stringify(body) });
+    return { status: res.status, body: await res.json(), headers: res.headers };
 };
 
 const addListing = async (id, { qty = 5, status = 'active', startedMinutesAgo = 0, endsInMinutes = 60 } = {}) => {
@@ -42,22 +46,37 @@ const formData = (overrides = {}) => ({
 });
 
 test.before(async () => {
-    const schema = fs.readFileSync(path.join(__dirname, '../schema.sql'), 'utf8')
-        .replace(/^CREATE DATABASE.*$/m, '').replace(/^USE .*$/m, '');
-    const setup = await mysql.createConnection({
-        host: process.env.DB_HOST, port: Number(process.env.DB_PORT) || 3306,
-        user: process.env.DB_USER, password: process.env.DB_PASSWORD, multipleStatements: true
-    });
-    await setup.query('DROP DATABASE IF EXISTS resq_bite_test; CREATE DATABASE resq_bite_test; USE resq_bite_test;');
-    await setup.query(schema);
-    await setup.end();
-    server = app.listen(0);
+    const connection = await database.connect();
+    await database.reset(connection);
+    await connection.end();
+    server = http.createServer(app).listen(0);
+    io = realtime.start(server);
 });
 
 test.after(async () => {
-    server?.close();
+    await io?.close();
     await db.end();
 });
+
+// Opens a live connection and records every event it receives
+const listen = async (t, user) => {
+    const socket = connectSocket(origin(), { transports: ['websocket'], reconnection: false, extraHeaders: user && { Cookie: cookieFor(user) } });
+    t.after(() => socket.close());
+    const events = [];
+    socket.onAny((name, data) => events.push({ name, data }));
+    await new Promise((resolve, reject) => { socket.on('connect', resolve); socket.on('connect_error', reject); });
+    return {
+        next: async (name, matches = () => true) => {
+            for (let i = 0; i < 100; i++) {
+                const found = events.find(e => e.name === name && matches(e.data));
+                if (found) return found.data;
+                await new Promise(resolve => setTimeout(resolve, 20));
+            }
+            throw new Error(`No ${name} event arrived`);
+        },
+        events
+    };
+};
 
 test('40 simultaneous claims for the last item: exactly one succeeds', async () => {
     const listing_id = await addListing('race', { qty: 1 });
@@ -146,11 +165,92 @@ test('donations count as meals but not as merchant revenue', async () => {
 test('streak grows on consecutive days and resets after a gap', async () => {
     const listing_id = await addListing('streak');
     const streakAfterGap = async (days) => {
-        await db.query('UPDATE user_stats SET streak_days = 4, last_rescue_date = DATE_SUB(CURDATE(), INTERVAL ? DAY) WHERE user_id = ?', [days, student.id]);
+        await db.query('UPDATE user_stats SET streak_days = 4, last_rescue_date = DATE_SUB(DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 330 MINUTE)), INTERVAL ? DAY) WHERE user_id = ?', [days, student.id]);
         await api('POST', '/orders/claim', student, { listing_id });
         return (await api('GET', '/stats', student)).body.streak_days;
     };
     assert.equal(await streakAfterGap(1), 5);
     assert.equal(await streakAfterGap(0), 4);
     assert.equal(await streakAfterGap(3), 1);
+});
+
+test('login uses a cookie that scripts and other sites cannot use', async () => {
+    const res = await api('POST', '/auth/login', null, { email: 'student@example.com', password: 'password123' });
+    const cookie = res.headers.get('set-cookie');
+    assert.match(cookie, /HttpOnly/);
+    assert.match(cookie, /SameSite=Strict/);
+    assert.equal(res.body.token, undefined);
+    assert.equal((await api('GET', '/auth/me', student)).body.user.email, 'student@example.com');
+    assert.equal((await api('GET', '/auth/me')).body.user, null);
+    assert.match((await api('POST', '/auth/logout', student)).headers.get('set-cookie'), /resq_session=;/);
+});
+
+test('an email can only be registered once', async () => {
+    const account = { full_name: 'New Person', email: 'new@example.com', password: 'secret1', role: 'student' };
+    assert.equal((await api('POST', '/auth/register', null, account)).status, 201);
+    assert.equal((await api('POST', '/auth/register', null, account)).status, 409);
+});
+
+test('a claim reaches other students and the restaurant live', async (t) => {
+    const listing_id = await addListing('live', { qty: 2 });
+    const viewer = await listen(t, { id: 'someone-else', role: 'student' });
+    const owner = await listen(t, merchant);
+    const outsider = await listen(t, otherMerchant);
+    await api('POST', '/orders/claim', student, { listing_id });
+    assert.deepEqual(await viewer.next('listing:updated'), { id: listing_id, quantity_available: 1, status: 'active' });
+    await owner.next('orders:refresh');
+    assert.equal((await owner.next('notification')).title, '🛎️ New order');
+    assert.equal(outsider.events.length, 0);
+    assert.ok(!viewer.events.some(e => e.name === 'notification'));
+});
+
+test('live connections need a login', async (t) => {
+    await assert.rejects(listen(t, null), /log in/);
+});
+
+test('an order can be rated once, and only after it is collected', async () => {
+    const listing_id = await addListing('rated');
+    const { pickupCode, order_id } = (await api('POST', '/orders/claim', student, { listing_id })).body;
+    const rate = (user = student) => api('POST', '/reviews', user, { order_id, rating: 5 });
+    assert.equal((await rate()).status, 404);
+    await api('POST', '/orders/verify-pickup', merchant, { pickup_code: pickupCode });
+    assert.equal((await rate(ngo)).status, 404);
+    await db.query("UPDATE restaurants SET rating = 4, total_reviews = 3 WHERE id = 'r1'");
+    assert.equal((await rate()).status, 201);
+    const [[restaurant]] = await db.query("SELECT rating, total_reviews FROM restaurants WHERE id = 'r1'");
+    assert.deepEqual({ ...restaurant }, { rating: '4.25', total_reviews: 4 });
+    assert.equal((await rate()).status, 409);
+});
+
+test('a restaurant can only edit its own profile', async () => {
+    const [[before]] = await db.query("SELECT business_name FROM restaurants WHERE id = 'r4'");
+    const res = await api('PUT', '/restaurants/profile', merchant, { business_name: 'New Name', latitude: 28.6, longitude: 77.2 });
+    assert.equal(res.body.business_name, 'New Name');
+    const [[count]] = await db.query("SELECT COUNT(*) AS n FROM restaurants WHERE business_name = 'New Name'");
+    const [[after]] = await db.query("SELECT business_name FROM restaurants WHERE id = 'r4'");
+    assert.equal(count.n, 1);
+    assert.equal(after.business_name, before.business_name);
+});
+
+test('database setup and seeding keep existing data', async () => {
+    const connection = await database.connect();
+    const count = async () => (await connection.query('SELECT COUNT(*) AS n FROM users'))[0][0].n;
+    const before = await count();
+    await database.setup(connection);
+    assert.equal(await database.seed(connection), false);
+    assert.equal(await count(), before);
+    await connection.end();
+});
+
+test('demo refresh restores finished sample listings only', async () => {
+    await db.query("UPDATE surplus_listings SET status = 'claimed', quantity_available = 0 WHERE id = 's1'");
+    const own = await addListing('not-a-sample', { status: 'cancelled' });
+    await refreshDemoListings();
+    const [rows] = await db.query('SELECT id, status, quantity_available FROM surplus_listings WHERE id IN (?) ORDER BY id', [['s1', own]]);
+    assert.deepEqual(rows.map(r => [r.id, r.status, r.quantity_available]), [[own, 'cancelled', 5], ['s1', 'active', 8]]);
+});
+
+test('health check and unknown routes', async () => {
+    assert.deepEqual((await api('GET', '/health')).body, { status: 'ok' });
+    assert.equal((await api('GET', '/nope')).status, 404);
 });

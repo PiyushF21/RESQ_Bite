@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { MapPin, Clock, ArrowRight, TrendingDown } from 'lucide-react';
+import { Star, MapPin, Clock, ArrowRight, TrendingDown } from 'lucide-react';
+import FoodImage from './FoodImage';
 import { CURRENCY_SYMBOL } from '../../constants';
 
 const categoryConfig = {
@@ -61,11 +62,7 @@ export default function FoodCard({ listing, onClaim }) {
   return (
     <div className="bg-white rounded-3xl shadow-sm border border-stone-200 overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all group flex flex-col h-full relative">
       <div className="relative h-48 w-full overflow-hidden bg-stone-100">
-        {listing.image_url ? (
-          <img src={listing.image_url} alt={listing.item_name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
-        ) : (
-          <div className="absolute inset-0 bg-stone-200 group-hover:scale-105 transition-transform duration-700" />
-        )}
+        <FoodImage listing={listing} />
         
         {/* Live Discount badge */}
         <div className="absolute top-4 left-4 bg-emerald-600/90 backdrop-blur text-white px-3 py-1 rounded-full font-bold text-sm shadow-sm flex items-center gap-1">
@@ -83,6 +80,12 @@ export default function FoodCard({ listing, onClaim }) {
           <div className="flex items-center gap-1.5 text-stone-300 text-sm font-medium mt-1">
             <MapPin className="w-4 h-4" />
             <span className="truncate">{listing.business_name}</span>
+            {listing.restaurant_rating && (
+              <span className="flex items-center gap-1 flex-shrink-0">
+                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                {Number(listing.restaurant_rating).toFixed(1)}
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -120,9 +123,10 @@ export default function FoodCard({ listing, onClaim }) {
 
         <button 
           onClick={() => onClaim(listing.id)}
-          className="w-full py-3.5 bg-stone-900 text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-emerald-600 transition-colors active:scale-[0.98]"
+          disabled={timeLeftStr === 'Expired'}
+          className="disabled:opacity-50 disabled:pointer-events-none w-full py-3.5 bg-stone-900 text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-emerald-600 transition-colors active:scale-[0.98]"
         >
-          Claim Now
+          {timeLeftStr === 'Expired' ? 'Expired' : 'Claim Now'}
           <ArrowRight className="w-5 h-5" />
         </button>
       </div>

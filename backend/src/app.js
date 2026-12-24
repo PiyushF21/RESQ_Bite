@@ -1,40 +1,58 @@
+const path = require('node:path');
 const express = require('express');
-const cors = require('cors');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
-
-const authRoutes = require('./routes/auth.routes');
-const listingRoutes = require('./routes/listing.routes');
-const orderRoutes = require('./routes/order.routes');
-const statsRoutes = require('./routes/stats.routes');
-const demoRoutes = require('./routes/demo.routes');
-const reviewRoutes = require('./routes/review.routes');
-const notificationRoutes = require('./routes/notification.routes');
-const restaurantRoutes = require('./routes/restaurant.routes');
+const env = require('./config/env');
+const db = require('./config/db');
 
 const app = express();
 
-app.use(helmet());
-app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173', credentials: true }));
+// Hosting platforms put one proxy in front of the app; this gives rate limiting the real client IP.
+if (env.production) app.set('trust proxy', 1);
+
+app.use(helmet({
+    contentSecurityPolicy: {
+        directives: {
+            scriptSrc: ["'self'", 'https://maps.googleapis.com', 'https://maps.gstatic.com'],
+            connectSrc: ["'self'", 'https://maps.googleapis.com', 'https://maps.gstatic.com', 'data:'],
+            imgSrc: ["'self'", 'data:', 'https:'],
+            workerSrc: ["'self'", 'blob:']
+        }
+    }
+}));
 app.use(express.json({ limit: '10kb' }));
 
-const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 20
+app.get('/api/health', async (req, res) => {
+    try {
+        await db.query('SELECT 1');
+        res.json({ status: 'ok' });
+    } catch {
+        res.status(503).json({ status: 'database unavailable' });
+    }
 });
 
-app.use('/api/auth', authLimiter, authRoutes);
-app.use('/api/listings', listingRoutes);
-app.use('/api/orders', orderRoutes);
-app.use('/api/stats', statsRoutes);
-app.use('/api/demo', demoRoutes);
-app.use('/api/reviews', reviewRoutes);
-app.use('/api/notifications', notificationRoutes);
-app.use('/api/restaurants', restaurantRoutes);
+app.use('/api/auth', require('./routes/auth.routes'));
+app.use('/api/listings', require('./routes/listing.routes'));
+app.use('/api/orders', require('./routes/order.routes'));
+app.use('/api/stats', require('./routes/stats.routes'));
+app.use('/api/demo', require('./routes/demo.routes'));
+app.use('/api/reviews', require('./routes/review.routes'));
+app.use('/api/notifications', require('./routes/notification.routes'));
+app.use('/api/restaurants', require('./routes/restaurant.routes'));
+app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+
+// In production the API also serves the built web app, so both share one origin.
+if (env.production) {
+    const webDir = path.join(__dirname, '../../resq-bite/dist');
+    app.use('/assets', express.static(path.join(webDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));
+    app.use(express.static(webDir));
+    app.get('*', (req, res) => res.sendFile(path.join(webDir, 'index.html')));
+}
 
 app.use((err, req, res, next) => {
-    console.error(err.stack);
-    res.status(500).json({ error: 'Internal server error' });
+    if (res.headersSent) return next(err);
+    const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+    if (status === 500) console.error(err);
+    res.status(status).json({ error: status === 500 ? 'Internal server error' : 'Bad request' });
 });
 
 module.exports = app;

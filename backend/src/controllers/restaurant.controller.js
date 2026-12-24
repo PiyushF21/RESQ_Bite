@@ -3,7 +3,7 @@ const db = require('../config/db');
 const getRestaurantProfile = async (req, res) => {
     try {
         const [restaurants] = await db.query(
-            'SELECT * FROM restaurants WHERE owner_id = ?',
+            'SELECT * FROM restaurants WHERE owner_id = ? ORDER BY created_at, id LIMIT 1',
             [req.user.id]
         );
 
@@ -22,7 +22,7 @@ const updateRestaurantProfile = async (req, res) => {
     try {
         const { business_name, address, phone, cuisine_type, description, latitude, longitude } = req.body;
 
-        const [restaurants] = await db.query('SELECT id FROM restaurants WHERE owner_id = ?', [req.user.id]);
+        const [restaurants] = await db.query('SELECT id FROM restaurants WHERE owner_id = ? ORDER BY created_at, id LIMIT 1', [req.user.id]);
         if (restaurants.length === 0) {
             return res.status(404).json({ error: 'No restaurant found' });
         }
@@ -36,11 +36,11 @@ const updateRestaurantProfile = async (req, res) => {
                 description = COALESCE(?, description),
                 latitude = COALESCE(?, latitude),
                 longitude = COALESCE(?, longitude)
-            WHERE owner_id = ?`,
-            [business_name, address, phone, cuisine_type, description, latitude, longitude, req.user.id]
+            WHERE id = ?`,
+            [business_name, address, phone, cuisine_type, description, latitude, longitude, restaurants[0].id]
         );
 
-        const [updated] = await db.query('SELECT * FROM restaurants WHERE owner_id = ?', [req.user.id]);
+        const [updated] = await db.query('SELECT * FROM restaurants WHERE id = ?', [restaurants[0].id]);
         res.json(updated[0]);
     } catch (error) {
         console.error(error);

@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useToast } from '../../context/ToastContext';
+import { useLiveEvent, useLiveReconnect } from '../../context/LiveContext';
 import { getActiveListings, getStats, claimItem } from '../../services/api';
 import { getLevelTitle, getLevelEmoji, CATEGORIES, SORT_OPTIONS, CURRENCY_SYMBOL } from '../../constants';
 import Navbar from '../layout/Navbar';
@@ -19,19 +20,23 @@ export default function StudentDashboard() {
   
   const { showToast } = useToast();
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
+  const latestRequest = useRef(0);
+
+  const fetchData = useCallback(async ({ silent = false } = {}) => {
+    const request = ++latestRequest.current;
+    if (!silent) setLoading(true);
     try {
       const [listingsData, statsData] = await Promise.all([
         getActiveListings(searchParams),
         getStats()
       ]);
+      if (request !== latestRequest.current) return; // a newer search is on its way
       setListings(listingsData);
       setStats(statsData);
     } catch {
       showToast('Failed to load dashboard data', 'error');
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   }, [searchParams, showToast]);
 
@@ -40,11 +45,21 @@ export default function StudentDashboard() {
     fetchData();
   }, [fetchData]);
 
+  // Updates the page without the loading spinner
+  const refresh = () => fetchData({ silent: true });
+  useLiveEvent('listing:updated', ({ id, quantity_available, status }) => {
+    setListings(prev => status === 'active'
+      ? prev.map(listing => listing.id === id ? { ...listing, quantity_available } : listing)
+      : prev.filter(listing => listing.id !== id));
+  });
+  useLiveEvent('listings:refresh', refresh);
+  useLiveReconnect(refresh);
+
   const handleClaim = async (id) => {
     try {
       const res = await claimItem(id);
       showToast(`Item claimed! Pickup code: ${res.pickupCode}`, 'success');
-      fetchData();
+      refresh();
     } catch (error) {
       showToast(error.message || 'Failed to claim item', 'error');
     }

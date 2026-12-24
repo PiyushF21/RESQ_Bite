@@ -55,3 +55,21 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the app
+        run: docker compose up --build --wait --wait-timeout 180
+      - name: Check the API, web app and sample data
+        run: |
+          curl -fsS localhost:5000/api/health
+          curl -fsS localhost:5000/ | grep -q '<div id="root">'
+          curl -fsS localhost:5000/api/stats/global | grep -q '"partners":6'
+      - name: Check that it shuts down cleanly
+        run: |
+          docker compose stop app
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -aq app)")" = 0
+      - if: failure()
+        run: docker compose logs

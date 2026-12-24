@@ -3,6 +3,7 @@ const db = require('../config/db');
 
 const { BULK_THRESHOLD, FOOD_PER_ITEM_KG } = require('../config/rules');
 const { getCurrentPrice } = require('../services/pricing');
+const realtime = require('../services/realtime');
 
 const getActive = async (req, res) => {
     try {
@@ -12,7 +13,7 @@ const getActive = async (req, res) => {
         // Exclude bulk orders (quantity >= 10) from student view
         let query = `
             SELECT sl.*, r.business_name, r.address, r.latitude AS lat, r.longitude AS lng, 
-                   r.cuisine_type, r.rating AS restaurant_rating, r.phone AS restaurant_phone
+                   r.cuisine_type, IF(r.total_reviews > 0, r.rating, NULL) AS restaurant_rating, r.phone AS restaurant_phone
             FROM surplus_listings sl 
             JOIN restaurants r ON sl.restaurant_id = r.id 
             WHERE sl.status='active' AND sl.quantity_available > 0 AND sl.quantity_available < ? AND sl.pickup_end_time > NOW()
@@ -68,7 +69,7 @@ const getDonations = async (req, res) => {
 
 const create = async (req, res) => {
     try {
-        const [restaurants] = await db.query('SELECT id FROM restaurants WHERE owner_id = ?', [req.user.id]);
+        const [restaurants] = await db.query('SELECT id FROM restaurants WHERE owner_id = ? ORDER BY created_at, id LIMIT 1', [req.user.id]);
         let restaurant_id;
         
         if (restaurants.length === 0) {
@@ -86,6 +87,7 @@ const create = async (req, res) => {
             [id, restaurant_id, item_name, description, category, quantity_available, base_price, min_price, original_price, pickup_end_time]
         );
         
+        realtime.listingsRefresh();
         res.status(201).json({ message: 'Listing created', id });
     } catch (error) {
         console.error(error);
@@ -102,6 +104,7 @@ const deleteListing = async (req, res) => {
         const [result] = await db.query('UPDATE surplus_listings SET status=? WHERE id=? AND status="active" AND restaurant_id IN (?)', ['cancelled', req.params.id, restaurant_ids]);
         
         if (result.affectedRows === 0) return res.status(404).json({ error: 'Listing not found or unauthorized' });
+        realtime.listingUpdated({ id: req.params.id, quantity_available: 0, status: 'cancelled' });
         res.json({ message: 'Listing deleted' });
     } catch (error) {
         console.error(error);

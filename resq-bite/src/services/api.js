@@ -1,220 +1,52 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
-
-const getToken = () => localStorage.getItem('resq_token');
-
-const authHeaders = () => ({
-  'Content-Type': 'application/json',
-  'Authorization': `Bearer ${getToken()}`
-});
-
-const handleResponse = async (res) => {
-  if (!res.ok) {
-    let errorMsg = 'Something went wrong';
-    try {
-      const errorData = await res.json();
-      errorMsg = errorData.error || errorData.message || errorMsg;
-    } catch {
-      errorMsg = res.statusText || errorMsg;
-    }
-    throw new Error(errorMsg);
-  }
-  return res.json();
+// The app and API share one origin (Vite proxies /api in development),
+// so the browser attaches the HttpOnly session cookie by itself.
+const request = async (path, { method = 'GET', body } = {}) => {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error || 'Something went wrong');
+  return data;
 };
 
 // Auth
-export const register = async (data) => {
-  const res = await fetch(`${API_URL}/api/auth/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data)
-  });
-  return handleResponse(res);
-};
-
-export const login = async (email, password) => {
-  const res = await fetch(`${API_URL}/api/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password })
-  });
-  return handleResponse(res);
-};
+export const getCurrentUser = () => request('/auth/me');
+export const register = (data) => request('/auth/register', { method: 'POST', body: data });
+export const login = (email, password) => request('/auth/login', { method: 'POST', body: { email, password } });
+export const logout = () => request('/auth/logout', { method: 'POST' });
 
 // Listings
-export const getActiveListings = async (params = {}) => {
-  const query = new URLSearchParams();
-  if (params.search) query.set('search', params.search);
-  if (params.category) query.set('category', params.category);
-  if (params.sort) query.set('sort', params.sort);
-  
-  const res = await fetch(`${API_URL}/api/listings/active?${query.toString()}`, {
-    headers: authHeaders()
-  });
-  return handleResponse(res);
-};
-
-export const getDonations = async () => {
-  const res = await fetch(`${API_URL}/api/listings/donations`, {
-    headers: authHeaders()
-  });
-  return handleResponse(res);
-};
-
-export const createListing = async (data) => {
-  const res = await fetch(`${API_URL}/api/listings`, {
-    method: 'POST',
-    headers: authHeaders(),
-    body: JSON.stringify(data)
-  });
-  return handleResponse(res);
-};
-
-export const deleteListing = async (id) => {
-  const res = await fetch(`${API_URL}/api/listings/${id}`, {
-    method: 'DELETE',
-    headers: authHeaders()
-  });
-  return handleResponse(res);
-};
-
-export const getMerchantListings = async () => {
-  const res = await fetch(`${API_URL}/api/listings/merchant`, {
-    headers: authHeaders()
-  });
-  return handleResponse(res);
-};
-
-export const getMerchantStats = async () => {
-  const res = await fetch(`${API_URL}/api/listings/merchant/stats`, {
-    headers: authHeaders()
-  });
-  return handleResponse(res);
-};
+export const getActiveListings = (params = {}) => request(`/listings/active?${new URLSearchParams(params)}`);
+export const getDonations = () => request('/listings/donations');
+export const createListing = (data) => request('/listings', { method: 'POST', body: data });
+export const deleteListing = (id) => request(`/listings/${id}`, { method: 'DELETE' });
+export const getMerchantListings = () => request('/listings/merchant');
+export const getMerchantStats = () => request('/listings/merchant/stats');
 
 // Orders
-export const claimItem = async (listingId) => {
-  const res = await fetch(`${API_URL}/api/orders/claim`, {
-    method: 'POST',
-    headers: authHeaders(),
-    body: JSON.stringify({ listing_id: listingId })
-  });
-  return handleResponse(res);
-};
-
-export const claimDonation = async (listingId) => {
-  const res = await fetch(`${API_URL}/api/orders/donations/claim`, {
-    method: 'POST',
-    headers: authHeaders(),
-    body: JSON.stringify({ listing_id: listingId })
-  });
-  return handleResponse(res);
-};
-
-export const getMerchantOrders = async () => {
-  const res = await fetch(`${API_URL}/api/orders/merchant`, {
-    headers: authHeaders()
-  });
-  return handleResponse(res);
-};
-
-export const verifyPickup = async (pickupCode) => {
-  const res = await fetch(`${API_URL}/api/orders/verify-pickup`, {
-    method: 'POST',
-    headers: authHeaders(),
-    body: JSON.stringify({ pickup_code: pickupCode })
-  });
-  return handleResponse(res);
-};
-
-export const getOrderHistory = async () => {
-  const res = await fetch(`${API_URL}/api/orders/history`, {
-    headers: authHeaders()
-  });
-  return handleResponse(res);
-};
+export const claimItem = (listingId) => request('/orders/claim', { method: 'POST', body: { listing_id: listingId } });
+export const claimDonation = (listingId) => request('/orders/donations/claim', { method: 'POST', body: { listing_id: listingId } });
+export const getOrderHistory = () => request('/orders/history');
+export const getMerchantOrders = () => request('/orders/merchant');
+export const verifyPickup = (pickupCode) => request('/orders/verify-pickup', { method: 'POST', body: { pickup_code: pickupCode } });
 
 // Stats
-export const getStats = async () => {
-  const res = await fetch(`${API_URL}/api/stats`, {
-    headers: authHeaders()
-  });
-  return handleResponse(res);
-};
-
-export const getLeaderboard = async () => {
-  const res = await fetch(`${API_URL}/api/stats/leaderboard`, {
-    headers: authHeaders()
-  });
-  return handleResponse(res);
-};
-
-export const getGlobalStats = async () => {
-  const res = await fetch(`${API_URL}/api/stats/global`);
-  return handleResponse(res);
-};
+export const getStats = () => request('/stats');
+export const getLeaderboard = () => request('/stats/leaderboard');
+export const getGlobalStats = () => request('/stats/global');
 
 // Reviews
-export const submitReview = async (data) => {
-  const res = await fetch(`${API_URL}/api/reviews`, {
-    method: 'POST',
-    headers: authHeaders(),
-    body: JSON.stringify(data)
-  });
-  return handleResponse(res);
-};
-
-export const getRestaurantReviews = async (restaurantId) => {
-  const res = await fetch(`${API_URL}/api/reviews/restaurant/${restaurantId}`, {
-    headers: authHeaders()
-  });
-  return handleResponse(res);
-};
+export const submitReview = (data) => request('/reviews', { method: 'POST', body: data });
 
 // Notifications
-export const getNotifications = async () => {
-  const res = await fetch(`${API_URL}/api/notifications`, {
-    headers: authHeaders()
-  });
-  return handleResponse(res);
-};
-
-export const getUnreadCount = async () => {
-  const res = await fetch(`${API_URL}/api/notifications/unread-count`, {
-    headers: authHeaders()
-  });
-  return handleResponse(res);
-};
-
-export const markAllNotificationsRead = async () => {
-  const res = await fetch(`${API_URL}/api/notifications/read-all`, {
-    method: 'PUT',
-    headers: authHeaders()
-  });
-  return handleResponse(res);
-};
+export const getNotifications = () => request('/notifications');
+export const markAllNotificationsRead = () => request('/notifications/read-all', { method: 'PUT' });
 
 // Restaurant
-export const getRestaurantProfile = async () => {
-  const res = await fetch(`${API_URL}/api/restaurants/profile`, {
-    headers: authHeaders()
-  });
-  return handleResponse(res);
-};
-
-export const updateRestaurantProfile = async (data) => {
-  const res = await fetch(`${API_URL}/api/restaurants/profile`, {
-    method: 'PUT',
-    headers: authHeaders(),
-    body: JSON.stringify(data)
-  });
-  return handleResponse(res);
-};
+export const getRestaurantProfile = () => request('/restaurants/profile');
+export const updateRestaurantProfile = (data) => request('/restaurants/profile', { method: 'PUT', body: data });
 
 // Demo
-export const fastForward = async () => {
-  const res = await fetch(`${API_URL}/api/demo/fast-forward`, {
-    method: 'POST',
-    headers: authHeaders()
-  });
-  return handleResponse(res);
-};
+export const fastForward = () => request('/demo/fast-forward', { method: 'POST' });

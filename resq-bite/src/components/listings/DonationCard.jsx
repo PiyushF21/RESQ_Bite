@@ -1,4 +1,5 @@
 import { Truck, MapPin } from 'lucide-react';
+import FoodImage from './FoodImage';
 import { CURRENCY_SYMBOL } from '../../constants';
 
 export default function DonationCard({ listing, onClaim }) {
@@ -8,11 +9,7 @@ export default function DonationCard({ listing, onClaim }) {
   return (
     <div className="bg-white rounded-3xl shadow-sm border border-stone-200 overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all group flex flex-col h-full ring-1 ring-stone-50">
       <div className="relative h-48 w-full overflow-hidden bg-stone-100">
-        {listing.image_url ? (
-          <img src={listing.image_url} alt={listing.item_name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
-        ) : (
-          <div className="absolute inset-0 bg-stone-200 group-hover:scale-105 transition-transform duration-700" />
-        )}
+        <FoodImage listing={listing} />
         
         <div className="absolute top-4 right-4 bg-stone-900/80 backdrop-blur px-3 py-1.5 rounded-full shadow-sm flex items-center gap-2 font-bold text-sm text-white">
           <Truck className="w-4 h-4 text-emerald-400" />

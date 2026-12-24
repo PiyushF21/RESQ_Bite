@@ -1,0 +1,37 @@
+# Runs the whole app locally: docker compose up --build, then open http://localhost:5000
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: local-only
+      MYSQL_DATABASE: resq_bite
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      # 127.0.0.1 fails until MySQL has finished its first-time setup
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-plocal-only"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build:
+      context: .
+      args:
+        VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_USER: root
+      DB_PASSWORD: local-only
+      DB_NAME: resq_bite
+      JWT_SECRET: local-only-secret-do-not-use-in-production
+      DEMO_MODE: "true"
+    command: ["sh", "-c", "node scripts/db.js setup && node scripts/db.js seed && exec node server.js"]
+    ports:
+      - "5000:5000"
+
+volumes:
+  db-data:

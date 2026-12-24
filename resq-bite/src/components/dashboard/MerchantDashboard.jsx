@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '../../context/ToastContext';
+import { useLiveEvent, useLiveReconnect } from '../../context/LiveContext';
 import { getMerchantListings, getMerchantStats, getMerchantOrders, deleteListing } from '../../services/api';
 import Navbar from '../layout/Navbar';
 import CreateListingForm from '../listings/CreateListingForm';
@@ -16,8 +17,8 @@ export default function MerchantDashboard() {
   
   const { showToast } = useToast();
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
+  const fetchData = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const [listingsData, statsData, ordersData] = await Promise.all([
         getMerchantListings(),
@@ -38,6 +39,11 @@ export default function MerchantDashboard() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data when the page opens
     fetchData();
   }, [fetchData]);
+
+  // Updates the page without the loading spinner
+  const refresh = () => fetchData({ silent: true });
+  useLiveEvent('orders:refresh', refresh);
+  useLiveReconnect(refresh);
 
   const handleCancel = async (id) => {
     try {
@@ -138,8 +144,8 @@ export default function MerchantDashboard() {
 
           {/* Right Main Content */}
           <div className="lg:col-span-8">
-            <PickupPanel orders={orders} onVerified={fetchData} />
-            <CreateListingForm onSuccess={fetchData} />
+            <PickupPanel orders={orders} onVerified={refresh} />
+            <CreateListingForm onSuccess={refresh} />
           </div>
 
         </div>

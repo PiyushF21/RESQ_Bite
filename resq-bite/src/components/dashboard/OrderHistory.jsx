@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { getOrderHistory } from '../../services/api';
+import { useLiveEvent } from '../../context/LiveContext';
+import RateOrder from './RateOrder';
 import Navbar from '../layout/Navbar';
 import LoadingSpinner from '../ui/LoadingSpinner';
 import { Clock, History, PackageX } from 'lucide-react';
@@ -12,8 +14,14 @@ export default function OrderHistory() {
   useEffect(() => {
     getOrderHistory()
       .then(setOrders)
+      .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
+
+  useLiveEvent('orders:refresh', () => getOrderHistory().then(setOrders).catch(() => {}));
+
+  const handleRated = (id, user_rating) =>
+    setOrders(prev => prev.map(order => order.id === id ? { ...order, user_rating } : order));
 
   return (
     <div className="min-h-screen bg-stone-100 font-sans pb-12">
@@ -58,6 +66,7 @@ export default function OrderHistory() {
                             </span>
                         )}
                     </div>
+                    {order.status === 'collected' && <RateOrder order={order} onRated={handleRated} />}
                 </div>
                 <div className="text-left md:text-right border-t md:border-t-0 md:border-l border-stone-100 pt-4 md:pt-0 md:pl-5">
                     <div className="text-sm font-bold text-stone-400 mb-1">Total Paid</div>

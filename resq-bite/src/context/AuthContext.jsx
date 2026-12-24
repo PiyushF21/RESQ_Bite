@@ -1,50 +1,44 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import * as api from '../services/api';
 
 const AuthContext = createContext();
 
-const readSession = () => {
-  try {
-    const user = JSON.parse(localStorage.getItem('resq_user'));
-    const token = localStorage.getItem('resq_token');
-    return user && token ? { user, token } : { user: null, token: null };
-  } catch {
-    return { user: null, token: null };
-  }
-};
-
 export const AuthProvider = ({ children }) => {
-  const [{ user, token }, setSession] = useState(readSession);
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  const login = async (email, password) => {
-    const data = await api.login(email, password);
-    localStorage.setItem('resq_token', data.token);
-    localStorage.setItem('resq_user', JSON.stringify(data.user));
-    setSession({ user: data.user, token: data.token });
-    return data.user;
-  };
-
-  const register = async (userData) => {
-    const data = await api.register(userData);
-    localStorage.setItem('resq_token', data.token);
-    localStorage.setItem('resq_user', JSON.stringify(data.user));
-    setSession({ user: data.user, token: data.token });
-    return data.user;
-  };
-
-  const logout = () => {
+  // Scripts can't read the session cookie, so ask the API who is logged in.
+  useEffect(() => {
+    // Older versions kept the login token here
     localStorage.removeItem('resq_token');
     localStorage.removeItem('resq_user');
-    setSession({ user: null, token: null });
-  };
 
-  const isAuthenticated = !!token && !!user;
+    api.getCurrentUser()
+      .then((data) => setUser(data.user))
+      .catch(() => setUser(null))
+      .finally(() => setLoading(false));
+  }, []);
 
-  return (
-    <AuthContext.Provider value={{ user, token, login, register, logout, isAuthenticated }}>
-      {children}
-    </AuthContext.Provider>
-  );
+  const login = useCallback(async (email, password) => {
+    const data = await api.login(email, password);
+    setUser(data.user);
+    return data.user;
+  }, []);
+
+  const register = useCallback(async (details) => {
+    const data = await api.register(details);
+    setUser(data.user);
+    return data.user;
+  }, []);
+
+  const logout = useCallback(async () => {
+    await api.logout();
+    setUser(null);
+  }, []);
+
+  const value = useMemo(() => ({ user, loading, login, register, logout }), [user, loading, login, register, logout]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 // eslint-disable-next-line react-refresh/only-export-components

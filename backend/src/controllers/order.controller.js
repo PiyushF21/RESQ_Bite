@@ -1,18 +1,34 @@
 const { randomUUID, randomInt } = require('crypto');
 const db = require('../config/db');
 const { withTransaction } = require('../config/transaction');
-const { BULK_THRESHOLD, CO2_PER_ITEM_KG } = require('../config/rules');
+const { BULK_THRESHOLD, CO2_PER_ITEM_KG, STREAK_UTC_OFFSET } = require('../config/rules');
 const { getCurrentPrice } = require('../services/pricing');
+const { saveNotification } = require('../services/notifications');
+const realtime = require('../services/realtime');
 
 // No 0/O or 1/I, so codes are easy to read aloud at the counter.
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const generatePickupCode = () =>
     Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
 
+const getOwnerId = async (connection, restaurantId) => {
+    const [[restaurant]] = await connection.query('SELECT owner_id FROM restaurants WHERE id = ?', [restaurantId]);
+    return restaurant.owner_id;
+};
+
+// Tells everyone affected by a claim, once it is committed
+const announceClaim = ({ listing, ownerId, notifications }) => {
+    realtime.listingUpdated(listing);
+    realtime.ordersRefresh(ownerId);
+    notifications.forEach(realtime.notification);
+};
+
 const recordRescue = async (connection, userId, { items, moneySaved, co2Saved }) => {
+    // A streak follows the user's calendar day, not the UTC day
+    const [[{ today }]] = await connection.query("SELECT DATE_FORMAT(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', ?), '%Y-%m-%d') AS today", [STREAK_UTC_OFFSET]);
     const [[stats]] = await connection.query(
-        'SELECT streak_days, DATEDIFF(CURDATE(), last_rescue_date) AS days_since FROM user_stats WHERE user_id = ? FOR UPDATE',
-        [userId]
+        'SELECT streak_days, DATEDIFF(?, last_rescue_date) AS days_since FROM user_stats WHERE user_id = ? FOR UPDATE',
+        [today, userId]
     );
     let streak = 1;
     if (stats?.days_since === 1) streak = stats.streak_days + 1;
@@ -20,14 +36,14 @@ const recordRescue = async (connection, userId, { items, moneySaved, co2Saved })
 
     await connection.query(
         `INSERT INTO user_stats (user_id, items_rescued, total_money_saved, total_co2_saved_kg, streak_days, last_rescue_date)
-         VALUES (?, ?, ?, ?, ?, CURDATE())
+         VALUES (?, ?, ?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE
          items_rescued = items_rescued + ?,
          total_money_saved = total_money_saved + ?,
          total_co2_saved_kg = total_co2_saved_kg + ?,
          streak_days = ?,
-         last_rescue_date = CURDATE()`,
-        [userId, items, moneySaved, co2Saved, streak, items, moneySaved, co2Saved, streak]
+         last_rescue_date = ?`,
+        [userId, items, moneySaved, co2Saved, streak, today, items, moneySaved, co2Saved, streak, today]
     );
 };
 
@@ -60,15 +76,22 @@ const claimItem = async (req, res) => {
                 [order_id, req.user.id, listing.id, price, pickupCode]
             );
             await recordRescue(connection, req.user.id, { items: 1, moneySaved, co2Saved });
-            await connection.query(
-                'INSERT INTO notifications (id, user_id, title, message, type) VALUES (?, ?, ?, ?, ?)',
-                [randomUUID(), req.user.id, '🎉 Food Rescued!', `You claimed "${listing.item_name}" for ₹${price.toFixed(2)}. Pickup code: ${pickupCode}`, 'order']
-            );
-            return { message: 'Item claimed successfully', price, moneySaved, co2Saved, pickupCode, order_id };
+            const ownerId = await getOwnerId(connection, listing.restaurant_id);
+            const notifications = [
+                await saveNotification(connection, req.user.id, 'order', '🎉 Food rescued!', `You claimed "${listing.item_name}" for ₹${price.toFixed(2)}. Pickup code: ${pickupCode}`),
+                await saveNotification(connection, ownerId, 'order', '🛎️ New order', `1x "${listing.item_name}" was claimed for ₹${price.toFixed(2)}.`)
+            ];
+            return {
+                body: { message: 'Item claimed successfully', price, moneySaved, co2Saved, pickupCode, order_id },
+                listing: { id: listing.id, quantity_available: remaining, status: remaining === 0 ? 'claimed' : 'active' },
+                ownerId,
+                notifications
+            };
         });
 
         if (!result) return res.status(409).json({ error: 'Item not available' });
-        res.json(result);
+        announceClaim(result);
+        res.json(result.body);
     } catch (error) {
         console.error(error);
         res.status(500).json({ error: 'Internal server error' });
@@ -98,15 +121,22 @@ const claimDonation = async (req, res) => {
                 [order_id, req.user.id, listing.id, qtyClaimed, pickupCode]
             );
             await recordRescue(connection, req.user.id, { items: qtyClaimed, moneySaved: 0, co2Saved });
-            await connection.query(
-                'INSERT INTO notifications (id, user_id, title, message, type) VALUES (?, ?, ?, ?, ?)',
-                [randomUUID(), req.user.id, '💚 Donation Claimed!', `You claimed ${qtyClaimed}x "${listing.item_name}" for community distribution. Pickup code: ${pickupCode}`, 'donation']
-            );
-            return { message: 'Donation claimed successfully', qtyClaimed, co2Saved, pickupCode, order_id };
+            const ownerId = await getOwnerId(connection, listing.restaurant_id);
+            const notifications = [
+                await saveNotification(connection, req.user.id, 'donation', '💚 Donation claimed!', `You claimed ${qtyClaimed}x "${listing.item_name}" for community distribution. Pickup code: ${pickupCode}`),
+                await saveNotification(connection, ownerId, 'donation', '🚚 Donation claimed', `An NGO will collect ${qtyClaimed}x "${listing.item_name}".`)
+            ];
+            return {
+                body: { message: 'Donation claimed successfully', qtyClaimed, co2Saved, pickupCode, order_id },
+                listing: { id: listing.id, quantity_available: 0, status: 'donated' },
+                ownerId,
+                notifications
+            };
         });
 
         if (!result) return res.status(409).json({ error: 'Donation not available' });
-        res.json(result);
+        announceClaim(result);
+        res.json(result.body);
     } catch (error) {
         console.error(error);
         res.status(500).json({ error: 'Internal server error' });
@@ -137,9 +167,9 @@ const getMerchantOrders = async (req, res) => {
 
 const verifyPickup = async (req, res) => {
     try {
-        const order = await withTransaction(async (connection) => {
+        const match = await withTransaction(async (connection) => {
             const [[match]] = await connection.query(
-                `SELECT o.id, o.quantity, o.total_price, sl.item_name, u.full_name AS customer_name
+                `SELECT o.id, o.user_id, o.quantity, o.total_price, sl.item_name, r.business_name, u.full_name AS customer_name
                  FROM orders o
                  JOIN surplus_listings sl ON o.listing_id = sl.id
                  JOIN restaurants r ON sl.restaurant_id = r.id
@@ -151,10 +181,14 @@ const verifyPickup = async (req, res) => {
             );
             if (!match) return null;
             await connection.query('UPDATE orders SET status = "collected" WHERE id = ?', [match.id]);
-            return match;
+            const notification = await saveNotification(connection, match.user_id, 'order', '✅ Order collected', `You collected "${match.item_name}" from ${match.business_name}. You can rate it in your activity history.`);
+            return { ...match, notification };
         });
 
-        if (!order) return res.status(404).json({ error: 'No order is waiting with this code' });
+        if (!match) return res.status(404).json({ error: 'No order is waiting with this code' });
+        const { notification, user_id, ...order } = match;
+        realtime.notification(notification);
+        realtime.ordersRefresh(user_id);
         res.json({ message: 'Pickup confirmed', order });
     } catch (error) {
         console.error(error);
