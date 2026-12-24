@@ -1,6 +1,6 @@
-# ResQ-Bite: Technical Architecture & Interview Guide
+# ResQ-Bite: Technical Architecture
 
-How the project works, why it was built this way, and how to explain it.
+How the project works and why it was built this way.
 
 **Contents**
 
@@ -17,7 +17,6 @@ How the project works, why it was built this way, and how to explain it.
 11. [Testing and CI](#11-testing-and-ci)
 12. [Running in production](#12-running-in-production)
 13. [Trade-offs and limits](#13-trade-offs-and-limits)
-14. [Interview Q&A](#14-interview-qa)
 
 ---
 
@@ -191,7 +190,7 @@ Order status: `pending` (student) or `donated` (NGO), then `collected`.
 
 `useLiveEvent(name, handler)` lets a component react to an event and stops listening when the component is removed.
 
-**Two bugs worth knowing about**
+**Two bugs fixed along the way**
 
 - **Endless reload.** `showToast` used to be a new function on every render. Loading failed, a message was shown, `showToast` changed, and that triggered loading again. `useCallback` keeps the function the same.
 - **Old search results.** Typing quickly sends several searches, and an early one can finish last. Each request gets a number, and only the latest result is used.
@@ -246,47 +245,3 @@ On every push, GitHub Actions runs three jobs: backend tests, frontend lint and 
 | `CREATE TABLE IF NOT EXISTS` | No extra tool | Changing existing tables would need real migrations |
 
 Other limits: there is no online payment, impact figures are estimates, and an expired listing moves to the NGO page on its next load rather than live.
-
-## 14. Interview Q&A
-
-**Tell me about your project.**
-"ResQ-Bite connects restaurants that have surplus food with students and NGOs. Prices fall as the pickup deadline gets closer, and bulk or unclaimed food goes to NGOs for free. It uses React, Express and MySQL, with WebSockets for live stock. The part I find most interesting is making sure the last item can't be sold twice."
-
-**How do you stop two people from buying the last item?**
-"Each claim runs in a transaction that locks the listing row with `SELECT ... FOR UPDATE`. The second request waits, then sees there is no stock and gets a 409. I have a test that sends 40 claims at once and checks that exactly one succeeds."
-
-**Why not one `UPDATE ... SET quantity = quantity - 1 WHERE quantity > 0`?**
-"That also prevents overselling, and it's a good option when stock is all you need. I need the listing's prices and times to calculate the charge, so I lock the row, read it and then write."
-
-**What is the difference between optimistic and pessimistic locking?**
-"Pessimistic locking makes others wait. Optimistic locking lets everyone try and checks a version number when saving, so conflicts have to retry. When many people want the same last item, there would be a lot of retries, so I chose pessimistic."
-
-**Why send events after the commit?**
-"If I sent them during the transaction and it rolled back, everyone would see a change that never happened."
-
-**What if a WebSocket message is lost?**
-"The screen may be out of date for a moment, but nothing breaks, because MySQL checks every claim. The page also reloads its data after reconnecting."
-
-**How would you scale it?**
-"The API keeps no session data in memory, so I could run several copies behind a load balancer. Live updates would need the Redis adapter so an event on one server reaches users on another, and Socket.IO's polling fallback needs sticky sessions. After that I'd look at caching the listings page."
-
-**Why a cookie and not `localStorage`?**
-"Any script on the page can read `localStorage`, so one XSS bug could leak the token. Scripts can't read an `HttpOnly` cookie. Cookies bring CSRF risk, which I handle with `SameSite=Strict`."
-
-**How can a user be logged out everywhere?**
-"Right now they can't, because a JWT stays valid until it expires. I'd use short-lived tokens with a refresh token stored in the database, or keep a version number on each user."
-
-**Can someone change the price in the browser?**
-"They can change what they see, but not what they pay. The request only contains the listing ID, and the server calculates the price."
-
-**Why MySQL and not MongoDB?**
-"The data is strongly related, and a claim changes several tables together. MongoDB supports transactions too, but a relational database with foreign keys fits this more naturally."
-
-**What does ACID mean here?**
-"Atomic: the stock, order, stats and notifications are saved together or not at all. Consistent: foreign keys and unique constraints always hold. Isolated: row locks keep claims from interfering. Durable: a committed claim survives a crash."
-
-**What was a difficult bug?**
-"The app showed one price and charged another, because the price drop was calculated when listing food but not when claiming it. I moved the calculation into one function used by both, and added a test that compares them."
-
-**What would you improve next?**
-"Online payments, a way to cancel sessions, and proper database migrations."
